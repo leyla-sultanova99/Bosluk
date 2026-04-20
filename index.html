@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sessizlik Sil</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #222222;
+    --accent: #e8ff47;
+    --accent2: #ff6b35;
+    --text: #f0f0f0;
+    --muted: #555555;
+    --radius: 4px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 60px 20px;
+    overflow-x: hidden;
+  }
+
+  /* Background grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 700px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    margin-bottom: 60px;
+  }
+
+  .label {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .label::before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+
+  h1 span {
+    color: var(--accent);
+    display: block;
+  }
+
+  .subtitle {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 50px 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    background: var(--surface);
+    margin-bottom: 24px;
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(232, 255, 71, 0.03);
+  }
+
+  .drop-zone.drag-over {
+    transform: scale(1.01);
+  }
+
+  .drop-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drop-icon svg { opacity: 0.4; transition: opacity 0.2s; }
+  .drop-zone:hover .drop-icon svg { opacity: 0.9; }
+
+  .drop-text {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .drop-text strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .file-types {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  input[type="file"] { display: none; }
+
+  /* File info */
+  .file-info {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .file-info.visible { display: flex; }
+
+  .file-icon {
+    width: 36px;
+    height: 36px;
+    background: rgba(232, 255, 71, 0.1);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .file-details { flex: 1; overflow: hidden; }
+  .file-name {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+  }
+  .file-size { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .clear-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .clear-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Waveform display */
+  .waveform-wrapper {
+    display: none;
+    margin-bottom: 24px;
+  }
+
+  .waveform-wrapper.visible { display: block; }
+
+  .waveform-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  canvas.waveform {
+    width: 100%;
+    height: 80px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    display: block;
+  }
+
+  /* Settings */
+  .settings {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .settings-title {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 16px;
+  }
+
+  .setting-row:last-child { margin-bottom: 0; }
+
+  .setting-info { flex: 1; }
+  .setting-name { font-size: 13px; color: var(--text); }
+  .setting-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .setting-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 120px;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+    border-radius: 2px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .range-value {
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 45px;
+    text-align: right;
+  }
+
+  /* Process button */
+  .process-btn {
+    width: 100%;
+    padding: 18px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .process-btn:hover:not(:disabled) {
+    background: #f5ff7a;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(232, 255, 71, 0.2);
+  }
+
+  .process-btn:disabled {
+    background: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Progress */
+  .progress-wrapper {
+    display: none;
+    margin-bottom: 16px;
+  }
+
+  .progress-wrapper.visible { display: block; }
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.1s ease;
+    width: 0%;
+  }
+
+  .progress-text {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 0.1em;
+  }
+
+  /* Stats */
+  .stats {
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stats.visible { display: grid; }
+
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--accent);
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Download */
+  .download-section {
+    display: none;
+    margin-bottom: 40px;
+  }
+
+  .download-section.visible { display: block; }
+
+  .download-btn {
+    width: 100%;
+    padding: 18px;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+
+  .download-btn:hover {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 8px 24px rgba(232, 255, 71, 0.15);
+  }
+
+  /* Error */
+  .error-msg {
+    display: none;
+    background: rgba(255, 107, 53, 0.08);
+    border: 1px solid rgba(255, 107, 53, 0.3);
+    color: var(--accent2);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 12px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+
+  .error-msg.visible { display: block; }
+
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-top: 20px;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .processing-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse-dot 1s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="label">Ses Editörü</div>
+    <h1>Sessizlik<span>Sil.</span></h1>
+    <p class="subtitle">Ses dosyanızdaki tüm boş alanları ve sessiz kısımları<br>otomatik olarak tespit edip temizler.</p>
+  </header>
+
+  <input type="file" id="fileInput" accept="audio/*">
+
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-icon">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+        <path d="M20 8V28M20 8L13 15M20 8L27 15" stroke="#e8ff47" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 32H32" stroke="#e8ff47" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="drop-text">
+      <strong>Dosyayı buraya sürükle</strong> veya tıkla<br>
+      Ses dosyası seç
+    </div>
+    <div class="file-types">MP3 · WAV · OGG · M4A · FLAC · AAC</div>
+  </div>
+
+  <div class="file-info" id="fileInfo">
+    <div class="file-icon" id="fileExt">—</div>
+    <div class="file-details">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-size" id="fileSize">—</div>
+    </div>
+    <button class="clear-btn" id="clearBtn">✕ Temizle</button>
+  </div>
+
+  <div class="waveform-wrapper" id="waveformWrapper">
+    <div class="waveform-label">Orijinal Dalga Formu</div>
+    <canvas class="waveform" id="waveformCanvas"></canvas>
+  </div>
+
+  <div class="settings">
+    <div class="settings-title">Ayarlar</div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Sessizlik Eşiği</div>
+        <div class="setting-desc">Bu seviyenin altındaki ses = sessizlik</div>
+      </div>
+      <div class="setting-control">
+        <input type="range" id="thresholdSlider" min="0.001" max="0.1" step="0.001" value="0.02">
+        <span class="range-value" id="thresholdVal">0.02</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Min. Sessizlik Süresi</div>
+        <div class="setting-desc">Daha kısa sessizlikler korunur</div>
+      </div>
+      <div class="setting-control">
+        <input type="range" id="minSilenceSlider" min="0.05" max="2" step="0.05" value="0.3">
+        <span class="range-value" id="minSilenceVal">0.30s</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-name">Geçiş Payı</div>
+        <div class="setting-desc">Kesimlerin etrafında bırakılan süre</div>
+      </div>
+      <div class="setting-control">
+        <input type="range" id="paddingSlider" min="0" max="0.2" step="0.01" value="0.05">
+        <span class="range-value" id="paddingVal">0.05s</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <button class="process-btn" id="processBtn" disabled>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M2 8C2 4.686 4.686 2 8 2s6 2.686 6 6-2.686 6-6 6-6-2.686-6-6z" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M6 5.5l4 2.5-4 2.5V5.5z" fill="currentColor"/>
+    </svg>
+    İşle
+  </button>
+
+  <div class="progress-wrapper" id="progressWrapper">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+    <div class="progress-text" id="progressText">Analiz ediliyor...</div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat-box">
+      <span class="stat-value" id="statOriginal">—</span>
+      <span class="stat-label">Orijinal Süre</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-value" id="statNew">—</span>
+      <span class="stat-label">Yeni Süre</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-value" id="statSaved">—</span>
+      <span class="stat-label">Kazanılan</span>
+    </div>
+  </div>
+
+  <div class="download-section" id="downloadSection">
+    <a class="download-btn" id="downloadBtn" href="#" download>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M8 2v9M8 11l-3-3M8 11l3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 13h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      İndir
+    </a>
+  </div>
+
+  <footer>100% tarayıcı içinde çalışır — dosyanız hiçbir yere gönderilmez</footer>
+
+</div>
+
+<script>
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileExt = document.getElementById('fileExt');
+  const fileName = document.getElementById('fileName');
+  const fileSize = document.getElementById('fileSize');
+  const clearBtn = document.getElementById('clearBtn');
+  const processBtn = document.getElementById('processBtn');
+  const progressWrapper = document.getElementById('progressWrapper');
+  const progressFill = document.getElementById('progressFill');
+  const progressText = document.getElementById('progressText');
+  const stats = document.getElementById('stats');
+  const downloadSection = document.getElementById('downloadSection');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const waveformWrapper = document.getElementById('waveformWrapper');
+  const waveformCanvas = document.getElementById('waveformCanvas');
+  const thresholdSlider = document.getElementById('thresholdSlider');
+  const minSilenceSlider = document.getElementById('minSilenceSlider');
+  const paddingSlider = document.getElementById('paddingSlider');
+
+  let audioFile = null;
+  let audioContext = null;
+  let outputBlob = null;
+
+  // Slider value display
+  thresholdSlider.addEventListener('input', () => {
+    document.getElementById('thresholdVal').textContent = parseFloat(thresholdSlider.value).toFixed(3);
+  });
+  minSilenceSlider.addEventListener('input', () => {
+    document.getElementById('minSilenceVal').textContent = parseFloat(minSilenceSlider.value).toFixed(2) + 's';
+  });
+  paddingSlider.addEventListener('input', () => {
+    document.getElementById('paddingVal').textContent = parseFloat(paddingSlider.value).toFixed(2) + 's';
+  });
+
+  // Drop zone
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('audio/')) loadFile(f);
+    else showError('Lütfen geçerli bir ses dosyası yükleyin.');
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+  });
+  clearBtn.addEventListener('click', resetAll);
+
+  function loadFile(f) {
+    audioFile = f;
+    const ext = f.name.split('.').pop().toUpperCase();
+    fileExt.textContent = ext;
+    fileName.textContent = f.name;
+    fileSize.textContent = formatBytes(f.size);
+    fileInfo.classList.add('visible');
+    processBtn.disabled = false;
+    hideError();
+    resetOutputState();
+    drawWaveformFromFile(f);
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function formatDur(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorMsg.classList.add('visible');
+  }
+
+  function hideError() {
+    errorMsg.classList.remove('visible');
+  }
+
+  function resetOutputState() {
+    stats.classList.remove('visible');
+    downloadSection.classList.remove('visible');
+    progressWrapper.classList.remove('visible');
+    if (outputBlob) { URL.revokeObjectURL(downloadBtn.href); outputBlob = null; }
+  }
+
+  function resetAll() {
+    audioFile = null;
+    fileInput.value = '';
+    fileInfo.classList.remove('visible');
+    waveformWrapper.classList.remove('visible');
+    processBtn.disabled = true;
+    hideError();
+    resetOutputState();
+  }
+
+  async function drawWaveformFromFile(f) {
+    waveformWrapper.classList.add('visible');
+    const ctx = waveformCanvas.getContext('2d');
+    const W = waveformCanvas.offsetWidth * window.devicePixelRatio;
+    const H = waveformCanvas.offsetHeight * window.devicePixelRatio;
+    waveformCanvas.width = W;
+    waveformCanvas.height = H;
+
+    try {
+      const ac = new AudioContext();
+      const buf = await f.arrayBuffer();
+      const decoded = await ac.decodeAudioData(buf);
+      await ac.close();
+      const data = decoded.getChannelData(0);
+      const step = Math.ceil(data.length / W);
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = '#e8ff47';
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      for (let i = 0; i < W; i++) {
+        let max = 0;
+        for (let j = 0; j < step; j++) {
+          const val = Math.abs(data[i * step + j] || 0);
+          if (val > max) max = val;
+        }
+        const h = max * H * 0.9;
+        ctx.moveTo(i, H / 2 - h / 2);
+        ctx.lineTo(i, H / 2 + h / 2);
+      }
+      ctx.stroke();
+    } catch(e) {
+      waveformWrapper.classList.remove('visible');
+    }
+  }
+
+  processBtn.addEventListener('click', async () => {
+    if (!audioFile) return;
+
+    hideError();
+    resetOutputState();
+    processBtn.disabled = true;
+    progressWrapper.classList.add('visible');
+    setProgress(0, 'Ses dosyası yükleniyor...');
+
+    try {
+      const threshold = parseFloat(thresholdSlider.value);
+      const minSilenceDuration = parseFloat(minSilenceSlider.value);
+      const padding = parseFloat(paddingSlider.value);
+
+      if (!audioContext) audioContext = new AudioContext();
+      const arrayBuffer = await audioFile.arrayBuffer();
+      setProgress(15, 'Ses kodu çözülüyor...');
+
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+      const sampleRate = audioBuffer.sampleRate;
+      const numChannels = audioBuffer.numberOfChannels;
+      const originalDuration = audioBuffer.duration;
+      setProgress(30, 'Sessiz bölgeler tespit ediliyor...');
+
+      // Get all channel data
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) {
+        channels.push(audioBuffer.getChannelData(c));
+      }
+
+      // Compute RMS in small frames
+      const frameSize = Math.floor(sampleRate * 0.01); // 10ms frames
+      const totalFrames = Math.ceil(channels[0].length / frameSize);
+      const rmsValues = new Float32Array(totalFrames);
+
+      for (let f = 0; f < totalFrames; f++) {
+        let sum = 0;
+        let count = 0;
+        for (let c = 0; c < numChannels; c++) {
+          for (let s = f * frameSize; s < Math.min((f + 1) * frameSize, channels[c].length); s++) {
+            sum += channels[c][s] * channels[c][s];
+            count++;
+          }
+        }
+        rmsValues[f] = count > 0 ? Math.sqrt(sum / count) : 0;
+      }
+
+      setProgress(50, 'Ses segmentleri bulunuyor...');
+
+      // Mark silent/non-silent frames
+      const isSilent = new Uint8Array(totalFrames);
+      for (let f = 0; f < totalFrames; f++) {
+        isSilent[f] = rmsValues[f] < threshold ? 1 : 0;
+      }
+
+      // Find silence regions
+      const minSilenceFrames = Math.ceil(minSilenceDuration / 0.01);
+      const paddingFrames = Math.ceil(padding / 0.01);
+
+      // Find regions to KEEP (non-silent + padding)
+      const keepFrames = new Uint8Array(totalFrames).fill(1);
+      
+      // Find silence runs
+      let silenceStart = -1;
+      for (let f = 0; f <= totalFrames; f++) {
+        if (f < totalFrames && isSilent[f]) {
+          if (silenceStart === -1) silenceStart = f;
+        } else {
+          if (silenceStart !== -1) {
+            const silenceLen = f - silenceStart;
+            if (silenceLen >= minSilenceFrames) {
+              // Mark for removal, respecting padding
+              const removeStart = silenceStart + paddingFrames;
+              const removeEnd = f - paddingFrames;
+              if (removeStart < removeEnd) {
+                for (let r = removeStart; r < removeEnd; r++) {
+                  keepFrames[r] = 0;
+                }
+              }
+            }
+            silenceStart = -1;
+          }
+        }
+      }
+
+      setProgress(65, 'Ses kırpılıyor...');
+
+      // Collect kept sample ranges
+      const segments = [];
+      let inSegment = false;
+      let segStart = 0;
+
+      for (let f = 0; f <= totalFrames; f++) {
+        const keep = f < totalFrames ? keepFrames[f] : 0;
+        if (keep && !inSegment) { segStart = f * frameSize; inSegment = true; }
+        else if (!keep && inSegment) {
+          segments.push([segStart, Math.min(f * frameSize, channels[0].length)]);
+          inSegment = false;
+        }
+      }
+
+      if (segments.length === 0) {
+        showError('Temizlenecek sessizlik bulunamadı. Eşiği düşürmeyi veya min. sessizlik süresini azaltmayı deneyin.');
+        processBtn.disabled = false;
+        progressWrapper.classList.remove('visible');
+        return;
+      }
+
+      // Calculate total output length
+      let totalSamples = 0;
+      for (const [s, e] of segments) totalSamples += (e - s);
+
+      setProgress(75, 'Yeni ses oluşturuluyor...');
+
+      // Create new AudioBuffer
+      const offlineCtx = new OfflineAudioContext(numChannels, totalSamples, sampleRate);
+      const outBuffer = offlineCtx.createBuffer(numChannels, totalSamples, sampleRate);
+
+      let writePos = 0;
+      for (const [s, e] of segments) {
+        const len = e - s;
+        for (let c = 0; c < numChannels; c++) {
+          const outData = outBuffer.getChannelData(c);
+          const inData = channels[c];
+          for (let i = 0; i < len; i++) {
+            outData[writePos + i] = inData[s + i];
+          }
+        }
+        writePos += len;
+      }
+
+      setProgress(85, 'WAV dosyası hazırlanıyor...');
+
+      // Encode to WAV
+      const wavBlob = audioBufferToWav(outBuffer);
+      outputBlob = wavBlob;
+
+      const url = URL.createObjectURL(wavBlob);
+      const origName = audioFile.name.replace(/\.[^.]+$/, '');
+      downloadBtn.href = url;
+      downloadBtn.download = `${origName}_temizlendi.wav`;
+
+      const newDuration = totalSamples / sampleRate;
+      const savedDuration = originalDuration - newDuration;
+      const savedPct = ((savedDuration / originalDuration) * 100).toFixed(0);
+
+      document.getElementById('statOriginal').textContent = formatDur(originalDuration);
+      document.getElementById('statNew').textContent = formatDur(newDuration);
+      document.getElementById('statSaved').textContent = `%${savedPct}`;
+
+      setProgress(100, 'Tamamlandı!');
+
+      setTimeout(() => {
+        progressWrapper.classList.remove('visible');
+        stats.classList.add('visible');
+        downloadSection.classList.add('visible');
+        processBtn.disabled = false;
+      }, 600);
+
+    } catch (err) {
+      showError('Hata oluştu: ' + err.message);
+      processBtn.disabled = false;
+      progressWrapper.classList.remove('visible');
+    }
+  });
+
+  function setProgress(pct, text) {
+    progressFill.style.width = pct + '%';
+    progressText.textContent = text;
+  }
+
+  function audioBufferToWav(buffer) {
+    const numChannels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const length = buffer.length;
+    const bitsPerSample = 16;
+    const bytesPerSample = bitsPerSample / 8;
+    const blockAlign = numChannels * bytesPerSample;
+    const byteRate = sampleRate * blockAlign;
+    const dataSize = length * blockAlign;
+    const bufferSize = 44 + dataSize;
+
+    const arrayBuffer = new ArrayBuffer(bufferSize);
+    const view = new DataView(arrayBuffer);
+
+    // WAV header
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, bufferSize - 8, true);
+    writeString(view, 8, 'WAVE');
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeString(view, 36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    // Interleave channel data
+    let offset = 44;
+    for (let i = 0; i < length; i++) {
+      for (let c = 0; c < numChannels; c++) {
+        const sample = Math.max(-1, Math.min(1, buffer.getChannelData(c)[i]));
+        const int16 = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+        view.setInt16(offset, int16, true);
+        offset += 2;
+      }
+    }
+
+    return new Blob([arrayBuffer], { type: 'audio/wav' });
+  }
+
+  function writeString(view, offset, str) {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  }
+</script>
+</body>
+</html>
